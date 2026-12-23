@@ -1,5 +1,7 @@
 # Sugar Spectrum
 
+[Try the Northern Lights palette](https://plushieslolll.github.io/sugar-spectrum/#from=0c1030&to=50dbc5). Flip the gradient, check text contrast and copy a shareable link.
+
 Blend two colors into seven shades. Select a swatch to copy its hex code or export the full palette as CSS.
 
 [Open demo](https://plushieslolll.github.io/sugar-spectrum/) or download index.html for offline use. All processing happens in your browser.

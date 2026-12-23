@@ -1,6 +1,7 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Sugar Spectrum</title>
 <style>*{box-sizing:border-box}body{--a:#ffc1de;margin:auto;max-width:780px;padding:7vh 5vw;background:radial-gradient(ellipse at top right,#292443,transparent 65%),#100f19;color:#faf6ff;font:17px/1.55 system-ui;min-height:100vh}small,a{color:var(--a);font: bold 13px monospace;letter-spacing:2px}h1{font-size:clamp(38px,8vw,76px);letter-spacing:-.06em;line-height:1;margin:24px 0}p{color:#c7c2d6}button,input,textarea{font:inherit;border:0;border-radius:12px;padding:12px;background:#302d40;color:white;margin:4px;max-width:96%}button{cursor:pointer;background:var(--a);color:#151222;font-weight:bold}button:hover{filter:brightness(1.15)}canvas,textarea{width:100%;margin:20px 0;border-radius:16px;image-rendering:pixelated}textarea{max-width:100%;font:16px/1.6 monospace}footer{margin-top:42px}#result{white-space:pre-wrap;overflow-wrap:anywhere;margin:20px 0}input[type=color]{padding:3px;height:50px;width:80px;vertical-align:middle}</style>
-<small>✦ PLUSH / PLAYGROUND</small><h1>Sugar Spectrum</h1><p>Blend two colors into seven shades. Select a swatch to copy its hex code or export the full palette as CSS.</p><label>From <input type=color id=start value="#ffb6d9"></label> <label>To <input type=color id=end value="#5642cb"></label><button id=random>Shuffle</button><div id=strip style="margin:24px 0"></div><button id=css>Copy CSS</button><div id=result aria-live=polite></div><footer><a href="https://github.com/plushieslolll/sugar-spectrum">SOURCE</a> · <a href="https://github.com/gka/chroma.js">gka/chroma.js</a></footer>
+<small>✦ PLUSH / PLAYGROUND</small><h1>Sugar Spectrum</h1><p>Blend two colors into seven shades. Select a swatch to copy its hex code or export the full palette as CSS. Each ratio compares the visible text to its background.</p><label>From <input type=color id=start value="#ffb6d9"></label> <label>To <input type=color id=end value="#5642cb"></label><button id="reverse">Reverse</button><button id=random>Shuffle</button><div id=strip style="margin:24px 0"></div><button id=css>Copy CSS</button><button id="share">Copy palette link</button>
+<div id="status" role="status" style="overflow-wrap:anywhere"></div><div id=result aria-live=polite></div><footer><a href="https://github.com/plushieslolll/sugar-spectrum">SOURCE</a> · <a href="https://github.com/gka/chroma.js">gka/chroma.js</a></footer>
 <script>/**
  * chroma.js - JavaScript library for color conversions
  *
@@ -64,18 +65,61 @@
 const el=id=>document.getElementById(id)
 function blend(a,b){return chroma.scale([a,b]).mode('lab').colors(7)}
 // UI
-let shades
-async function copy(s){try{await navigator.clipboard.writeText(s);el('result').textContent='Copied!'}catch{el('result').textContent=s}}
-function render(){
-shades=blend(el('start').value,el('end').value)
-el('strip').replaceChildren(...shades.map(s=>{
-const b=document.createElement('button')
-b.style.cssText='display:block;width:100%;max-width:100%;margin:0;padding:18px;background:'+s+';color:'+(chroma.contrast(s,'black')>4.58?'black':'white')
-b.textContent=s;b.onclick=()=>copy(s);return b}))
-el('result').textContent=''
+async function shareLink(url) {
+  try {
+    await navigator.clipboard.writeText(url)
+    el('status').textContent = 'Link copied'
+  } catch {
+    el('status').textContent = url
+  }
 }
-el('start').oninput=el('end').oninput=render
-el('random').onclick=()=>{for(const id of ['start','end'])el(id).value=chroma.random().hex();render()}
-el('css').onclick=()=>copy(':root {\n'+shades.map((s,i)=>'  --shade-'+(i+1)+': '+s+';').join('\n')+'\n}')
-render()
+
+let shades
+async function copy(s) {
+  try {
+    await navigator.clipboard.writeText(s)
+    el('result').textContent = 'Copied!'
+  } catch { el('result').textContent = s }
+}
+function render() {
+  shades = blend(el('start').value,el('end').value)
+  el('strip').replaceChildren(...shades.map(s => {
+    const b = document.createElement('button')
+    const dark = chroma.contrast(s,'black'), light = chroma.contrast(s,'white')
+    b.style.cssText = 'display:flex;justify-content:space-between;width:100%;max-width:100%;margin:0;padding:18px'
+    b.style.background = s
+    b.style.color = dark > light ? 'black' : 'white'
+    const ratio = document.createElement('span')
+    ratio.textContent = Math.max(dark,light).toFixed(2) + ':1'
+    b.append(s,ratio)
+    b.setAttribute('aria-label', 'Copy ' + s + ', contrast ' + ratio.textContent)
+    b.onclick = () => copy(s)
+    return b
+  }))
+  el('status').textContent = el('result').textContent = ''
+}
+function loadPalette() {
+  const params = new URLSearchParams(location.hash.slice(1))
+  for (const [id,key] of [['start','from'],['end','to']]) {
+    const v = params.get(key)
+    el(id).value = /^[0-9a-f]{6}$/i.test(v) ? '#' + v : el(id).defaultValue
+  }
+  render()
+}
+el('start').oninput = el('end').oninput = render
+el('reverse').onclick = () => {
+  const start = el('start').value
+  el('start').value = el('end').value
+  el('end').value = start
+  render()
+}
+el('random').onclick = () => {
+  for (const id of ['start','end']) el(id).value = chroma.random().hex()
+  render()
+}
+el('css').onclick = () => copy(':root {\n'+shades.map((s,i)=>'  --shade-'+(i+1)+': '+s+';').join('\n')+'\n}')
+el('share').onclick = () => shareLink('https://plushieslolll.github.io/sugar-spectrum/#' +
+  new URLSearchParams({from:el('start').value.slice(1),to:el('end').value.slice(1)}))
+window.addEventListener('hashchange',loadPalette)
+loadPalette()
 </script></html>
